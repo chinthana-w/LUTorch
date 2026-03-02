@@ -1,37 +1,36 @@
 # LUTorch
-Python Library to Simulate Memristor Crossbar Array Networks. Based on PyTorch
+
+Python library to simulate memristor crossbar array networks, built on PyTorch.
 
 ## Installation
 
-To install LUTorch, clone the repository and install the required dependencies:
+Clone the repository and install the required dependencies:
 
 ```bash
-git clone https://github.com/yourusername/LUTorch.git
+git clone https://github.com/Jester-2-6/LUTorch.git
 cd LUTorch
 pip install -r requirements.txt
 ```
 
 ## Usage
 
-Here's a simple example to get you started, using a LeNet model:
+Here is a minimal example using a LeNet-style model:
 
 ```python
 import torch
+from LUTorch import MemConv2d, MemLinear, MemReLU, load_lut
 
-from LUTorch.nn.memConv2d import memConv2d
-from LUTorch.nn.memLinear import memLinear
-from LUTorch.nn.memReLu import memReLu
 
 class LeNetMem(torch.nn.Module):
     def __init__(self, lut):
-        super(LeNetMem, self).__init__()
-        self.conv1 = memConv2d(1, 6, 5, lut)
-        self.relu = memReLu()
+        super().__init__()
+        self.conv1 = MemConv2d(1, 6, 5, lut)
+        self.relu = MemReLU()
         self.pool = torch.nn.MaxPool2d(2, 2)
-        self.conv2 = memConv2d(6, 16, 5, lut)
-        self.fc1 = memLinear(16 * 4 * 4, 120, lut)
-        self.fc2 = memLinear(120, 84, lut)
-        self.fc3 = memLinear(84, 10, lut)
+        self.conv2 = MemConv2d(6, 16, 5, lut)
+        self.fc1 = MemLinear(16 * 4 * 4, 120, lut)
+        self.fc2 = MemLinear(120, 84, lut)
+        self.fc3 = MemLinear(84, 10, lut)
         self.softmax = torch.nn.Softmax(dim=1)
 
     def forward(self, x):
@@ -49,16 +48,28 @@ class LeNetMem(torch.nn.Module):
         x = self.fc3(x)
         x = self.softmax(x)
         return x
+
+
+lut = torch.tensor(load_lut())
+model = LeNetMem(lut)
+```
+
+You can also import individual layers directly:
+
+```python
+from LUTorch.nn import MemConv2d, MemLinear, MemReLU
 ```
 
 ## Features
 
-- Simulate memristor crossbar arrays
-- Integrate with PyTorch for advanced neural network simulations
+- Simulate memristor crossbar arrays using precomputed conductance/voltage lookup tables
+- Drop-in replacements for `torch.nn.Linear` and `torch.nn.Conv2d`
+- Compatible with standard PyTorch training loops
 
 ## Note
 
-- Always use `memReLu` instead of `torch.nn.ReLU` to simulate memristor crossbar arrays, or you may encounter overflow issues since all values should be contained in the range of 0 to 1.
+Always use `MemReLU` instead of `torch.nn.ReLU` when building memristor-based models.
+All activations must remain in the range **[0, 1]** to avoid overflow in the lookup table.
 
 ## Contributing
 

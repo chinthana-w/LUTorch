@@ -1,12 +1,11 @@
+"""Convert SPICE .lis simulation output files into a mapped LUT pickle."""
+
+import pickle
+
 import numpy as np
 from torch import tensor
-import pickle
-import sys
 
-# adding Folder_2 to the system path
-sys.path.insert(0, "..")
-
-from ref.memristor import G_STEPS, V_STEPS
+from LUTorch.ref.memristor import G_STEPS, V_STEPS
 
 SPICE_WINDOW = 4
 SUFFIXES = {
@@ -25,10 +24,9 @@ def process_line(line):
     val = line.strip().split(" ")[-1]
     last_char = val[-1]
 
-    if last_char in SUFFIXES.keys():
+    if last_char in SUFFIXES:
         return float(val[:-1]) * SUFFIXES[last_char]
-    else:
-        return float(val)
+    return float(val)
 
 
 def process_file(input_file):
@@ -55,10 +53,9 @@ def process_file(input_file):
 
 
 def build_lut():
-    r_steps = range(G_STEPS)
     lut = np.zeros((G_STEPS, V_STEPS))
 
-    for r_step in r_steps:
+    for r_step in range(G_STEPS):
         file_path = get_file_path(r_step)
         data = process_file(file_path)
         lut[r_step] = data
@@ -68,34 +65,16 @@ def build_lut():
 
 
 def map_lut(spice_lut):
-    # # todo: implement this
-    c = V_STEPS
-    r = G_STEPS
-    # initialize lut
-    lut = np.zeros((r, c))
+    lut = np.zeros((G_STEPS, V_STEPS))
 
-    for c_i in range(c):
-        for r_i in range(r):
-            negative = False
-            # get c_step and r_step from lut
+    for c_i in range(V_STEPS):
+        for r_i in range(G_STEPS):
             c_step, r_step = get_step_index_lut(c_i, r_i)
 
-            # check if c_step and r_step multiples in negetive or not
-            if c_step < 0 and r_step > 0:
-                negative = True
-            elif c_step > 0 and r_step < 0:
-                negative = True
+            negative = (c_step < 0 and r_step > 0) or (c_step > 0 and r_step < 0)
+            c_index, r_index = get_index_spice_lut(abs(c_step), abs(r_step))
 
-            c_step = abs(c_step)
-            r_step = abs(r_step)
-
-            # get c_index and r_index from spice lut
-            c_index, r_index = get_index_spice_lut(c_step, r_step)
-
-            if negative:
-                lut[r_i][c_i] = -spice_lut[r_index][c_index]
-            else:
-                lut[r_i][c_i] = spice_lut[r_index][c_index]
+            lut[r_i][c_i] = -spice_lut[r_index][c_index] if negative else spice_lut[r_index][c_index]
 
     return lut
 
@@ -113,32 +92,13 @@ def get_step_index_lut(c_index, r_index):
 
 
 def get_index_from_value(value, total_numbers):
-    # Define the range
-    start_range = 0
-    end_range = 1
-
-    # Calculate the step size (difference between consecutive numbers)
-    step_size = (end_range - start_range) / (total_numbers - 1)
-
-    # Calculate the index corresponding to the given value
-    index = (value - start_range) / step_size
-
-    # Return the integer part of the index (to handle floating-point rounding)
-    return int(round(index))
+    step_size = 1 / (total_numbers - 1)
+    return int(round(value / step_size))
 
 
 def get_value_from_range(i, total_numbers):
-    # Define the range
-    start_range = -1
-    end_range = 1
-
-    # Calculate the difference between consecutive numbers
-    step_size = (end_range - start_range) / (total_numbers - 1)
-
-    # Calculate the i-th number
-    ith_number = start_range + (i) * step_size
-
-    return ith_number
+    step_size = 2 / (total_numbers - 1)
+    return -1 + i * step_size
 
 
 def get_mapped_lut():
@@ -151,7 +111,3 @@ if __name__ == "__main__":
     print(mlut)
     with open("mapped_lut.pkl", "wb") as f:
         pickle.dump(mlut, f)
-    # with open("mapped_lut.csv", "w", newline="") as csvfile:
-    #     writer = csv.writer(csvfile)
-    #     for row in mlut:
-    #         writer.writerow(row)

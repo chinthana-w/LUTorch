@@ -1,16 +1,19 @@
-from setuptools import setup, find_packages
+from setuptools import find_packages, setup
+
+with open("README.md", encoding="utf-8") as f:
+    long_description = f.read()
 
 setup(
-    name="LUTorch",                          # Replace with your package name
-    version="0.1.0",                            # Follow semantic versioning
+    name="LUTorch",
+    version="0.1.0",
     author="Chinthana Wimalasuriya",
     author_email="chinthana.w@siu.edu",
     description="Python Library to Simulate Memristor Crossbar Array Networks, Based on PyTorch",
-    long_description=open("README.md").read(), # Use README.md for PyPI
+    long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/Jester-2-6/LUTorch",  # Repo URL
-    packages=find_packages(),                  # Automatically find subpackages
-    python_requires=">=3.7",                   # Minimum Python version
+    url="https://github.com/Jester-2-6/LUTorch",
+    packages=find_packages(),
+    python_requires=">=3.7",
     classifiers=[
         "Programming Language :: Python :: 3",
         "License :: OSI Approved :: MIT License",

@@ -1,15 +1,11 @@
-import os
-import sys
-import torch
 import unittest
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../")))
+import torch
 
-from LUTorch.nn import MemLinearFunction, memLinear, memReLu, memConv2d
-from LUTorch.ref.lut_loader import load_lut
-from LUTorch.ref.memristor import V_STEPS, G_STEPS
+from LUTorch.nn import MemConv2d, MemLinear, MemLinearFunction, MemReLU
 from LUTorch.ref.config import TOLERANCE
-import sys
+from LUTorch.ref.lut_loader import load_lut
+from LUTorch.ref.memristor import G_STEPS, V_STEPS
 
 
 class TestMemLinearFunction(unittest.TestCase):
@@ -47,7 +43,6 @@ class TestMemLinearFunction(unittest.TestCase):
             self.table_size,
         )
         expected_output = self.x @ self.weight.T + self.bias
-        print(output, expected_output)
         self.assertTrue(torch.allclose(output, expected_output, atol=TOLERANCE))
 
 
@@ -57,14 +52,12 @@ class TestMemLinear(unittest.TestCase):
         self.weight = torch.tensor([[0.2, -0.2], [0.4, -0.4]], dtype=torch.float32)
         self.bias = torch.tensor([0.1, -0.1], dtype=torch.float32)
         self.lookup_table = torch.tensor(load_lut(), dtype=torch.float32)
-        self.steps = G_STEPS
-        self.table_size = V_STEPS
 
         self.torch_linear = torch.nn.Linear(2, 2)
         self.torch_linear.weight.data = self.weight
         self.torch_linear.bias.data = self.bias
 
-        self.mem_linear = memLinear(2, 2, self.lookup_table)
+        self.mem_linear = MemLinear(2, 2, self.lookup_table)
         self.mem_linear.weight.data = self.weight
         self.mem_linear.bias.data = self.bias
 
@@ -98,7 +91,7 @@ class TestMemReLU(unittest.TestCase):
             [[0.5, -0.5], [0.3, -0.3]], dtype=torch.float32, requires_grad=True
         )
         self.relu = torch.nn.ReLU()
-        self.mem_relu = memReLu()
+        self.mem_relu = MemReLU()
 
     def test_forward(self):
         torch_output = self.relu(self.x)
@@ -119,23 +112,18 @@ class TestMemConv2d(unittest.TestCase):
         self.weight = torch.randn(1, 2, 2, 2, dtype=torch.float32)
         self.bias = torch.tensor([0.1], dtype=torch.float32)
         self.lookup_table = torch.tensor(load_lut(), dtype=torch.float32)
-        self.steps = G_STEPS
-        self.table_size = V_STEPS
 
         self.torch_conv2d = torch.nn.Conv2d(2, 1, 2)
         self.torch_conv2d.weight.data = self.weight
         self.torch_conv2d.bias.data = self.bias
 
-        self.mem_conv2d = memConv2d(2, 1, 2, self.lookup_table)
+        self.mem_conv2d = MemConv2d(2, 1, 2, self.lookup_table)
         self.mem_conv2d.weight.data = self.weight
         self.mem_conv2d.bias.data = self.bias
 
     def test_forward(self):
         torch_output = self.torch_conv2d(self.x)
         mem_output = self.mem_conv2d(self.x)
-
-        print(torch_output)
-        print(mem_output)
         self.assertTrue(torch.allclose(torch_output, mem_output, atol=TOLERANCE))
 
     def test_backward(self):

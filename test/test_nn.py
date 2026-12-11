@@ -99,32 +99,41 @@ class TestMemReLU(unittest.TestCase):
         self.assertTrue(torch.allclose(torch_output, mem_output, atol=TOLERANCE))
 
     def test_backward(self):
-        torch_output = self.relu(self.x)
-        mem_output = self.mem_relu(self.x)
-        torch_output.sum().backward()
-        mem_output.sum().backward()
-        self.assertTrue(torch.allclose(self.x.grad, self.x.grad, atol=TOLERANCE))
+        # Independent tensors: both modules would otherwise write the same .grad.
+        x_ref = self.x.detach().clone().requires_grad_(True)
+        x_mem = self.x.detach().clone().requires_grad_(True)
+        self.relu(x_ref).sum().backward()
+        self.mem_relu(x_mem).sum().backward()
+        self.assertTrue(torch.allclose(x_ref.grad, x_mem.grad, atol=TOLERANCE))
 
 
 class TestMemConv2d(unittest.TestCase):
     def setUp(self):
-        self.x = torch.randn(1, 2, 4, 4, dtype=torch.float32) / 3
-        self.weight = torch.randn(1, 2, 2, 2, dtype=torch.float32)
+        # The conductance table only covers weights and inputs in [-1, 1].
+        # Unbounded randn weights land outside that range, so the comparison
+        # with an ideal convolution fails on some draws and passes on others.
+        torch.manual_seed(0)
+        self.x = torch.rand(1, 2, 4, 4, dtype=torch.float32) * 2 - 1
+        self.weight = torch.rand(1, 2, 2, 2, dtype=torch.float32) * 2 - 1
         self.bias = torch.tensor([0.1], dtype=torch.float32)
         self.lookup_table = torch.tensor(load_lut(), dtype=torch.float32)
 
         self.torch_conv2d = torch.nn.Conv2d(2, 1, 2)
-        self.torch_conv2d.weight.data = self.weight
-        self.torch_conv2d.bias.data = self.bias
+        self.torch_conv2d.weight.data.copy_(self.weight)
+        self.torch_conv2d.bias.data.copy_(self.bias)
 
         self.mem_conv2d = MemConv2d(2, 1, 2, self.lookup_table)
-        self.mem_conv2d.weight.data = self.weight
-        self.mem_conv2d.bias.data = self.bias
+        self.mem_conv2d.weight.data.copy_(self.weight)
+        self.mem_conv2d.bias.data.copy_(self.bias)
 
     def test_forward(self):
         torch_output = self.torch_conv2d(self.x)
         mem_output = self.mem_conv2d(self.x)
-        self.assertTrue(torch.allclose(torch_output, mem_output, atol=TOLERANCE))
+        max_abs = (torch_output - mem_output).abs().max().item()
+        self.assertTrue(
+            torch.allclose(torch_output, mem_output, atol=TOLERANCE),
+            msg=f"max abs diff {max_abs} exceeds tolerance {TOLERANCE}",
+        )
 
     def test_backward(self):
         torch_output = self.torch_conv2d(self.x)

@@ -1,60 +1,51 @@
 # LUTorch
 
-Python library to simulate memristor crossbar array networks, built on PyTorch.
+[![CI](https://github.com/chinthana-w/LUTorch/actions/workflows/ci.yml/badge.svg)](https://github.com/chinthana-w/LUTorch/actions/workflows/ci.yml)
+
+LUTorch is a PyTorch library for simulating memristor crossbar array networks. Lookup-table layers stand in for `torch.nn.Linear` and `torch.nn.Conv2d`, so a normal PyTorch forward and backward pass can run on a precomputed conductance/voltage model of a crossbar.
 
 ## Installation
 
-Clone the repository and install the required dependencies:
-
 ```bash
-git clone https://github.com/Jester-2-6/LUTorch.git
+git clone https://github.com/chinthana-w/LUTorch.git
 cd LUTorch
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+python -m pip install -e . --no-deps
 ```
 
-## Usage
+`requirements.txt` pins the CPU build of PyTorch used in CI. `install_requires` allows any `torch>=2.2` if you install the package into an environment that already has PyTorch. The editable install reads `data/mapped_lut.pkl` from this checkout; that file is not bundled in the wheel.
 
-Here is a minimal example using a LeNet-style model:
+## Quick example
+
+From the repository (or any working directory after the editable install):
 
 ```python
 import torch
-from LUTorch import MemConv2d, MemLinear, MemReLU, load_lut
+from LUTorch import MemLinear, MemReLU, load_lut
 
+lookup_table = torch.tensor(load_lut(), dtype=torch.float32)
+layer = MemLinear(4, 2, lookup_table)
+activation = MemReLU()
 
-class LeNetMem(torch.nn.Module):
-    def __init__(self, lut):
-        super().__init__()
-        self.conv1 = MemConv2d(1, 6, 5, lut)
-        self.relu = MemReLU()
-        self.pool = torch.nn.MaxPool2d(2, 2)
-        self.conv2 = MemConv2d(6, 16, 5, lut)
-        self.fc1 = MemLinear(16 * 4 * 4, 120, lut)
-        self.fc2 = MemLinear(120, 84, lut)
-        self.fc3 = MemLinear(84, 10, lut)
-        self.softmax = torch.nn.Softmax(dim=1)
-
-    def forward(self, x):
-        x = self.conv1(x)
-        x = self.relu(x)
-        x = self.pool(x)
-        x = self.conv2(x)
-        x = self.relu(x)
-        x = self.pool(x)
-        x = x.reshape(-1, 16 * 4 * 4)
-        x = self.fc1(x)
-        x = self.relu(x)
-        x = self.fc2(x)
-        x = self.relu(x)
-        x = self.fc3(x)
-        x = self.softmax(x)
-        return x
-
-
-lut = torch.tensor(load_lut())
-model = LeNetMem(lut)
+# Crossbar inputs are quantized over [-1, 1]. MemReLU then clamps to [0, 1].
+inputs = torch.tensor([[0.2, -0.4, 0.0, 0.8]], dtype=torch.float32)
+print(activation(layer(inputs)))
 ```
 
-You can also import individual layers directly:
+A LeNet-style network built from the same layers is in `networks/LeNetMem.py`. Run this from the repository root:
+
+```python
+import torch
+from networks.LeNetMem import LeNetMem
+from LUTorch import load_lut
+
+lookup_table = torch.tensor(load_lut(), dtype=torch.float32)
+model = LeNetMem(lookup_table)
+images = torch.rand(2, 1, 28, 28)
+print(model(images).shape)  # torch.Size([2, 10])
+```
+
+Layers can also be imported from the subpackage:
 
 ```python
 from LUTorch.nn import MemConv2d, MemLinear, MemReLU
@@ -62,19 +53,25 @@ from LUTorch.nn import MemConv2d, MemLinear, MemReLU
 
 ## Features
 
-- Simulate memristor crossbar arrays using precomputed conductance/voltage lookup tables
-- Drop-in replacements for `torch.nn.Linear` and `torch.nn.Conv2d`
-- Compatible with standard PyTorch training loops
+- Simulate memristor crossbar arrays using a precomputed conductance/voltage lookup table
+- Drop-in style replacements for `torch.nn.Linear` and `torch.nn.Conv2d`
+- Backward passes use the standard PyTorch linear and convolution gradients
 
 ## Note
 
-Always use `MemReLU` instead of `torch.nn.ReLU` when building memristor-based models.
-All activations must remain in the range **[0, 1]** to avoid overflow in the lookup table.
+Use `MemReLU` instead of `torch.nn.ReLU` in memristor models. `MemReLU` clamps to **[0, 1]**. Weights and crossbar inputs outside **[-1, 1]** are quantized to the edge of the lookup table, so they no longer match an ideal dense or convolution layer.
+
+## Contributors
+
+Git history lists two GitHub accounts:
+
+- [chinthana-w](https://github.com/chinthana-w) — memristor layers, lookup-table tooling, tests, CI, and the convolution backpropagation change. Those commits are authored as `chinthanaw <cwimalasuriya@gmail.com>` and as `Jester-2-6`. The `Jester-2-6` email is GitHub user id 33711287, the same account as `chinthana-w`.
+- [claude](https://github.com/claude) — one commit (`c45c822`, author `Claude <noreply@anthropic.com>`) that split the neural-network layers into the `LUTorch.nn` package.
 
 ## Contributing
 
-Contributions are welcome! Please fork the repository and submit a pull request.
+Contributions are welcome. Fork the repository and open a pull request.
 
 ## License
 
-This project is licensed under the MIT License.
+This repository has no `LICENSE` file. Add one before redistributing the code. An earlier README called the project MIT, but the license text was never added.
